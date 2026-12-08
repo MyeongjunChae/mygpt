@@ -1,0 +1,12 @@
+# 인공지능은 데이터에서 규칙을 찾아내는 계산 체계다.
+# 좋은 데이터는 좋은 모델의 출발점이지만, 데이터의 양만으로는 부족하다.
+# 작은 모델은 문장의 리듬과 단어의 분포를 배우고, 큰 모델은 그 위에 추론의 흔적을 쌓는다.
+# 검색은 모델이 외우지 못한 사실을 문서에서 찾아오는 가장 빠른 방법이다.
+# 학습은 손실을 낮추는 일이고, 평가는 손실이 낮다고 답이 좋다는 뜻은 아니라는 사실을 확인하는 일이다.
+
+Artificial intelligence is a computational way of finding regularities in data.
+Good data is the starting point of a good model, but quantity alone is not enough.
+A small model learns the rhythm of sentences and the distribution of words.
+Retrieval is the fastest way to bring back facts that a model never memorised.
+Training lowers the loss; evaluation reminds us that a lower loss is not the same as a better answer.
+The quick brown fox jumps over the lazy dog, again and again, until the pattern is familiar.

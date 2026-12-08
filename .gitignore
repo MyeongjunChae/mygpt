@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Model artifacts and user data (never commit these by default)
+checkpoints/
+reward_models/
+rag_index/
+chats/
+data/*
+!data/.gitkeep
+!data/README.md
+*.pt
+*.bin
+*.tokens
+*.manifest.json
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
