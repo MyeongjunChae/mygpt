@@ -77,6 +77,7 @@ from .rag import (
     rag_list,
     rag_load,
     rag_prompt,
+    rag_query_hint,
     rag_sources,
     rag_tokens,
 )
@@ -626,6 +627,8 @@ def rag_index_search() -> None:
     assert hits and hits[0][1]["src"] == "cats.txt"
     assert index.stats()["chunks"] == 3
     assert index.search("xylophone", k=2) == []
+    assert rag_query_hint("양자 얽힘")
+    assert rag_query_hint("quantum entanglement") is None
 
 
 @test
@@ -909,6 +912,8 @@ def web_api_end_to_end() -> None:
                 assert built["docs"] == 1 and built["chunks"] >= 1
                 found = call("/api/rag/search", {"index": "docs", "q": "alpha"})
                 assert found["results"] and found["results"][0]["src"] == "doc.txt"
+                missing = call("/api/rag/search", {"index": "docs", "q": "양자 얽힘"})
+                assert not missing["results"] and missing.get("hint")
                 assert "docs" in call("/api/rag")["indexes"]
 
                 no_model = call("/api/generate", {"prompt": "hi", "tokens": 2})

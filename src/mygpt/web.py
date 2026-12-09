@@ -50,7 +50,7 @@ from .console import say
 from .data import SUPPORTED_EXTS
 from .hardware import hw_profile
 from .inference import chat_reply, do_generate
-from .rag import rag_build, rag_list, rag_load, rag_sources, rag_snippet
+from .rag import rag_build, rag_list, rag_load, rag_query_hint, rag_sources, rag_snippet
 from .train import train
 
 MAX_JSON = 2 * 1024 * 1024
@@ -556,18 +556,21 @@ class Handler(BaseHTTPRequestHandler):
         k = _clamp(body.get("k"), 1, 20, 5)
         index = rag_load(name)
         results = index.search(question, k)
-        return self.json(
-            {
-                "results": [
-                    {
-                        "src": chunk["src"],
-                        "text": rag_snippet(chunk["text"], question, 700),
-                        "score": round(float(score), 3),
-                    }
-                    for score, chunk in results
-                ]
-            }
-        )
+        payload = {
+            "results": [
+                {
+                    "src": chunk["src"],
+                    "text": rag_snippet(chunk["text"], question, 700),
+                    "score": round(float(score), 3),
+                }
+                for score, chunk in results
+            ]
+        }
+        if not results:
+            hint = rag_query_hint(question)
+            if hint:
+                payload["hint"] = hint
+        return self.json(payload)
 
     def _rag_build(self, body: dict) -> None:
         name = str(body.get("name", "")).strip()

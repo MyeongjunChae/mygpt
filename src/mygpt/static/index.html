@@ -304,7 +304,7 @@ async function send() {
           parts.push(['[' + (i + 1) + '] ' + x.src + '  (점수 ' + x.score + ')\n', true]);
           parts.push([x.text + '\n\n', false]);
         });
-        bot = {role: 'bot', parts: parts.length ? parts : [['일치하는 대목이 없습니다.', false]]};
+        bot = {role: 'bot', parts: parts.length ? parts : [[(r.hint || '일치하는 대목이 없습니다.'), false]]};
       }
     } else if (mode === 'chat') {
       if (chatHistory.length > 3000) chatHistory = chatHistory.slice(-1500);

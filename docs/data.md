@@ -18,6 +18,18 @@
 | **추출 텍스트 추정량** | **약 35 MB (3,500만 자)** |
 | 문자 토크나이저 기준 토큰 | 약 3,500만 |
 
+실제로 전체 추출을 돌린 결과(2026-12-09):
+
+| 항목 | 값 |
+| --- | ---: |
+| 처리한 파일 | 429개 (PDF + txt/csv/py 등) |
+| 성공한 문서 | 419개 |
+| 건너뜀 / 중복 | 7 / 3 |
+| 오류 | 0 |
+| **추출 텍스트** | **35.5 MB** |
+| RAG 대목 | **64,744개** |
+| 소요 시간 | 약 14.5분 (`--workers 6`) |
+
 폴더별 분포:
 
 | 폴더 | PDF | 페이지 |
@@ -30,6 +42,23 @@
 | other | 31 | 668 |
 | crypto | 20 | 393 |
 | 루트의 잡지/지도 PDF | 7 | 337 |
+
+추출 후 `data/corpus/domains/`에 최상위 폴더별 코퍼스를 만들어 두면 학습이
+쉽습니다.
+
+| 도메인 파일 | 문서 | 텍스트 |
+| --- | ---: | ---: |
+| `physics.txt` | 134 | 9.3 MB |
+| `Ai.txt` | 52 | 6.0 MB |
+| `astronomy history.txt` | 70 | 4.9 MB |
+| `mathematics.txt` | 37 | 4.4 MB |
+| `biology.txt` | 44 | 4.1 MB |
+| `other.txt` | 30 | 2.0 MB |
+| `crypto.txt` | 20 | 0.7 MB |
+| `root.txt` / `Indicator.txt` / `making-llm.txt` | 7 / 13 / 12 | 1.4 / 1.4 / 1.2 MB |
+
+작은 모델 하나에 35MB 전체를 넣는 것보다, `Ai.txt`나 `biology.txt`처럼
+관심 도메인 하나로 시작하는 편이 품질과 학습 시간 모두에서 유리합니다.
 
 같은 폴더에 ZIP 90개(1.62GB)와 PNG 460개(1.38GB)도 있습니다. ZIP 안에
 PDF나 텍스트가 더 있을 수 있으므로, 먼저 압축을 풀어 `mygpt corpus`에 함께
@@ -79,18 +108,19 @@ dry run: 아무 파일도 쓰지 않았습니다
 ```powershell
 mygpt corpus --source "C:\Users\onlya\OneDrive\문서\임시공간" `
   --out data/corpus/papers.txt `
-  --workers 8 --resume --max-mb 300
+  --workers 6 --resume --max-mb 300
 ```
 
-- `--workers 8`: PDF 파싱은 CPU 작업입니다. 코어 수의 절반~전체를 쓰세요.
+- `--workers 6`: PDF 파싱은 CPU 작업입니다. 코어 수의 절반~전체를 쓰세요.
 - `--resume`: 중간에 끊겨도 이미 뽑은 문서를 다시 파싱하지 않습니다.
 - `--max-mb 300`: 안전 상한. 35MB 예상이므로 실제로는 닿지 않습니다.
 - `--pdf-pages 0`(기본): 모든 페이지.
 - `--split`: 문서별로 `data/corpus/*.txt`를 따로 만들고 싶을 때.
 - `--include "physics/*" --exclude "*/old/*"`: 파일 선택.
 
-예상 시간은 이 PC에서 대략 **10~30분**입니다(9,380페이지, pypdf 기준).
-PDF에 따라 파서 경고가 많이 나오지만, 오류로 집계되지 않는 한 계속 진행됩니다.
+이 PC에서는 429개 파일, 9,380페이지를 **약 14.5분**에 처리했습니다
+(`--workers 6`). PDF에 따라 파서 경고가 많이 나오지만, 오류로 집계되지 않는 한
+계속 진행됩니다.
 
 결과:
 
@@ -107,30 +137,37 @@ data/corpus/papers.txt.manifest.json
 있습니다.
 
 ```powershell
-mygpt rag build --name papers --source __corpus__
-mygpt rag ask --name papers --question "양자 얽힘의 핵심은?" --k 5
+mygpt rag build --name papers --source data/corpus/papers.txt
+mygpt rag ask --name papers --question "quantum entanglement" --k 5
+mygpt rag ask --name papers --question "black hole formation" --k 5
 ```
 
 - BM25 키워드 검색이라 한국어는 2글자 단위, 영어는 단어/카멜케이스 분해로
   색인합니다.
 - 색인은 `rag_index/papers.json`에 저장되고, 문서 원문은 밖으로 나가지 않습니다.
 - 웹 UI의 **검색** 모드에서도 같은 색인을 사용합니다.
+- **언어 주의**: PDF 대부분이 영어라서 “양자 얽힘” 같은 한국어 질문은 영어
+  본문과 겹치는 토큰이 없습니다. 이 경우 `quantum entanglement`처럼 영어
+  키워드로 검색하세요. CLI와 웹 UI는 한국어 질문으로 결과가 없을 때 이 안내를
+  표시합니다.
 - `--generate`를 붙이면 상위 대목을 모델에 넣어 읽게 할 수 있지만, 작은 모델은
   여전히 틀릴 수 있습니다. 근거 대목 자체를 먼저 신뢰하세요.
 
 ## 6. 학습 레시피
 
-### 권장: 작은 모델 + 1~2 에폭
+### 권장: 도메인 하나 + 작은 모델 + 1~2 에폭
 
 ```powershell
-mygpt train --data data/corpus/papers.txt --preset auto `
-  --block-size 256 --batch-size 16 --grad-accum 2 `
-  --steps 4000 --tokenizer char --tokens-cache
+# 가장 먼저 해볼 것: Ai 도메인 6MB
+mygpt train --data data/corpus/domains/Ai.txt --preset auto `
+  --block-size 256 --batch-size 32 --steps 2000 `
+  --tokenizer char --tokens-cache --tag ai-small
 ```
 
 - `auto`는 이 PC 메모리와 데이터 양을 함께 보고 크기를 고릅니다.
   데이터 상한은 “토큰 수 / 5”를 파라미터 상한으로 잡습니다(최소 1M).
-  3,500만 토큰이면 상한 약 700만 → 보통 3M 안팎의 모델이 선택됩니다.
+  Ai 6MB면 상한 약 120만 → **0.36M 모델(auto-xs)**이 선택되었습니다.
+  35MB 전체라면 상한 약 700만, 메모리까지 고려해 **2.9M(auto-s)**이 선택됩니다.
 - 더 큰 모델을 강제하려면 `--no-data-cap` 또는 `--preset custom`을 쓰세요.
   과적합 위험이 커집니다.
 - 문자 토크나이저는 35MB에서도 토큰 수가 3,500만으로 같습니다(압축 1자/토큰).
@@ -139,17 +176,24 @@ mygpt train --data data/corpus/papers.txt --preset auto `
 - `--tokens-cache`는 `papers.txt.<서명>.tokens.npy`를 만들어 다음 실행을
   빠르게 합니다. 토큰 배열은 int32 메모리맵으로 읽습니다.
 
-CPU 기준 처리량은 모델 크기와 스레드에 따라 대략 2,000~20,000 토큰/초입니다.
-3,500만 토큰 1에폭은 0.5~5시간, 작은 모델이면 그 범위의 아래쪽입니다. GPU가
-있으면 `--device cuda --amp auto`로 훨씬 빠릅니다.
+이 PC(CPU 16스레드)에서 0.36M 모델, `block-size 256`, `batch-size 32`로
+**약 2,700 토큰/초**를 측정했습니다. 따라서:
+
+- Ai 6MB 1에폭 ≈ **37분**
+- 전체 35.5MB 1에폭 ≈ **3.6시간** (0.36M 기준)
+- 2.9M(auto-s) 모델은 더 느려 전체 1에폭이 대략 **6~10시간**
+
+GPU가 있으면 `--device cuda --amp auto`로 훨씬 빠릅니다. 처음에는 200~500
+스텝만 돌려 손실이 내려가는지 확인하고, 만족하면 `--steps`를 늘리세요. 체크포인트는
+중간에 저장되므로 이어서 학습할 수 있습니다.
 
 ### 더 나은 품질을 위한 선택
 
-- **도메인을 나눠 학습**: physics만, Ai만 따로 학습하면 작은 모델도 문체를 더
-  잘 잡습니다. `--source "...\physics"`처럼 폴더 단위로 실행하세요.
+- **도메인을 나눠 학습**: 이미 `data/corpus/domains/*.txt`로 나눠 두었습니다.
+  physics만, Ai만 따로 학습하면 작은 모델도 문체를 더 잘 잡습니다.
 - **잡지/잡음 제외**: 매니페스트에서 `skipped` 비율이 높은 하위 폴더를 빼고
   다시 추출하세요.
-- **RAG + 작은 모델**: 사실问答은 RAG, 문장 생성은 모델로 역할을 나누는 것이
+- **RAG + 작은 모델**: 사실 문답은 RAG, 문장 생성은 모델로 역할을 나누는 것이
   가장 현실적입니다.
 - **후속 학습**: `examples/pairs.jsonl` 형식으로 Q/A를 만들고 `mygpt sft`로
   문답 형식을 가르친 뒤 웹 UI의 문답 모드를 쓰세요.

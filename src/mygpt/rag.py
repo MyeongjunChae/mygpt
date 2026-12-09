@@ -253,6 +253,19 @@ def rag_snippet(text: str, query: str, width: int = 420) -> str:
     return ("…" if start else "") + text[start:end] + ("…" if end < len(text) else "")
 
 
+def rag_query_hint(question: str) -> str | None:
+    """Explain the most common no-result cause for Korean users.
+
+    BM25 matches surface forms.  A Korean question against an English-only
+    corpus has no shared tokens, so the useful advice is to search in the
+    corpus language rather than to silently return nothing.
+    """
+
+    if re.search(r"[가-힣]", str(question)):
+        return "코퍼스가 영어라면 영어 키워드로 다시 검색해 보세요. 예: quantum entanglement"
+    return None
+
+
 def rag_prompt(context: str, question: str, block_size: int, reserve: int) -> str:
     tail = f"Q: {question}\nA: "
     budget = block_size - reserve - len(tail) - 8
@@ -266,6 +279,9 @@ def run_rag_ask(args) -> None:
     results = index.search(args.question, args.k)
     if not results:
         say("no matching passage")
+        hint = rag_query_hint(args.question)
+        if hint:
+            say(hint)
         return
     for i, (score, chunk) in enumerate(results, 1):
         print(f"[{i}] {chunk['src']}  (score {score:.2f})\n{rag_snippet(chunk['text'], args.question)}\n")
@@ -290,5 +306,6 @@ __all__ = [
     "rag_sources",
     "rag_snippet",
     "rag_prompt",
+    "rag_query_hint",
     "run_rag_ask",
 ]
