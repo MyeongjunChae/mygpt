@@ -145,6 +145,9 @@ mygpt rag ask --name papers --question "black hole formation" --k 5
 - BM25 키워드 검색이라 한국어는 2글자 단위, 영어는 단어/카멜케이스 분해로
   색인합니다.
 - 색인은 `rag_index/papers.json`에 저장되고, 문서 원문은 밖으로 나가지 않습니다.
+- BM25 역색인은 한 번 계산해 `rag_index/papers.json.bm25.npz`에 캐시합니다.
+  64,744개 대목 기준 첫 계산은 약 100초, 이후 서버/CLI 재시작 후 첫 검색은
+  약 2초, 같은 프로세스의 다음 검색은 0.01초 수준입니다.
 - 웹 UI의 **검색** 모드에서도 같은 색인을 사용합니다.
 - **언어 주의**: PDF 대부분이 영어라서 “양자 얽힘” 같은 한국어 질문은 영어
   본문과 겹치는 토큰이 없습니다. 이 경우 `quantum entanglement`처럼 영어

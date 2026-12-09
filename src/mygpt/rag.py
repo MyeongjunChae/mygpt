@@ -13,7 +13,10 @@ import math
 import os
 import re
 import time
+from array import array
 from collections import Counter
+
+import numpy as np
 
 from . import paths
 from .console import say
@@ -141,38 +144,125 @@ def rag_build(
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump({"name": name, "built": time.time(), "chunks": chunks}, fh, ensure_ascii=False)
     os.replace(tmp, path)
+    n_docs = len(docs)
+    del docs
+    if progress:
+        progress("building BM25 index (one-time, cached next to the JSON) ...")
+    index = RagIndex(chunks)
+    try:
+        index.save(_bm25_path(path))
+    except OSError:
+        pass
     return {
         "name": name,
-        "docs": len(docs),
+        "docs": n_docs,
         "chunks": len(chunks),
         "chars": sum(len(c["text"]) for c in chunks),
+        "terms": index.stats()["terms"],
         "skipped": skipped,
     }
 
 
 class RagIndex:
+    """BM25 index backed by compact NumPy arrays.
+
+    The original version kept a Python list of ``(chunk_id, count)`` tuples for
+    every term.  On a 35MB corpus that is millions of objects and takes over a
+    minute to rebuild on every process start.  The arrays below make the cached
+    index load in a second while keeping the same BM25 scoring.
+    """
+
     def __init__(self, chunks: list[dict]):
         self.chunks = chunks
-        self.post: dict[str, list[tuple[int, int]]] = {}
-        self.len: list[int] = []
-        for i, chunk in enumerate(chunks):
+        self._build()
+
+    def _build(self) -> None:
+        postings: dict[str, array] = {}
+        doc_len = np.empty(len(self.chunks), dtype=np.int32)
+        for i, chunk in enumerate(self.chunks):
             counts = Counter(rag_tokens(chunk["text"]) + rag_tokens(chunk["src"]))
-            self.len.append(sum(counts.values()))
+            doc_len[i] = sum(counts.values())
             for token, count in counts.items():
-                self.post.setdefault(token, []).append((i, count))
-        self.avg = sum(self.len) / max(len(self.len), 1)
+                flat = postings.get(token)
+                if flat is None:
+                    flat = array("i")
+                    postings[token] = flat
+                flat.append(i)
+                flat.append(count)
+        self.terms = sorted(postings)
+        self.term_to_id = {term: i for i, term in enumerate(self.terms)}
+        self.indptr = np.zeros(len(self.terms) + 1, dtype=np.int64)
+        total = sum(len(flat) // 2 for flat in postings.values())
+        self.indices = np.empty(total, dtype=np.int32)
+        self.counts = np.empty(total, dtype=np.int32)
+        pos = 0
+        for j, term in enumerate(self.terms):
+            flat = postings[term]
+            n = len(flat) // 2
+            self.indptr[j] = pos
+            if n:
+                raw = np.frombuffer(flat, dtype=np.intc)
+                self.indices[pos : pos + n] = raw[0::2]
+                self.counts[pos : pos + n] = raw[1::2]
+            pos += n
+        self.indptr[-1] = pos
+        self.doc_len = doc_len
+        self.avg = float(doc_len.mean()) if len(doc_len) else 0.0
+
+    @classmethod
+    def from_file(cls, chunks: list[dict], path: str) -> "RagIndex":
+        with np.load(path, allow_pickle=False) as data:
+            version = int(data["version"][0]) if "version" in data else 0
+            if version != 2:
+                raise ValueError("stale BM25 cache format")
+            index = cls.__new__(cls)
+            index.chunks = chunks
+            blob = data["terms"].tobytes().decode("utf-8")
+            index.terms = blob.split("\n") if blob else []
+            index.term_to_id = {term: i for i, term in enumerate(index.terms)}
+            index.indptr = data["indptr"].astype(np.int64, copy=False)
+            index.indices = data["indices"].astype(np.int32, copy=False)
+            index.counts = data["counts"].astype(np.int32, copy=False)
+            index.doc_len = data["doc_len"].astype(np.int32, copy=False)
+            index.avg = float(data["avg"][0])
+            return index
+
+    def save(self, path: str) -> None:
+        tmp = path + ".tmp.npz"
+        blob = "\n".join(self.terms).encode("utf-8")
+        np.savez(
+            tmp,
+            version=np.array([2], dtype=np.int8),
+            terms=np.frombuffer(blob, dtype=np.uint8),
+            indptr=self.indptr,
+            indices=self.indices,
+            counts=self.counts,
+            doc_len=self.doc_len,
+            avg=np.array([self.avg], dtype=np.float64),
+        )
+        os.replace(tmp, path)
 
     def search(self, query: str, k: int = 5, k1: float = 1.5, b: float = 0.75):
         n_docs = len(self.chunks)
         scores: dict[int, float] = {}
+        if not n_docs or not self.avg:
+            return []
         for token in set(rag_tokens(query)):
-            postings = self.post.get(token)
-            if not postings:
+            j = self.term_to_id.get(token)
+            if j is None:
                 continue
-            idf = math.log(1 + (n_docs - len(postings) + 0.5) / (len(postings) + 0.5))
-            for i, tf in postings:
-                denom = tf + k1 * (1 - b + b * self.len[i] / self.avg)
-                scores[i] = scores.get(i, 0.0) + idf * tf * (k1 + 1) / denom
+            start = int(self.indptr[j])
+            end = int(self.indptr[j + 1])
+            df = end - start
+            if not df:
+                continue
+            idf = math.log(1 + (n_docs - df + 0.5) / (df + 0.5))
+            ids = self.indices[start:end]
+            tfs = self.counts[start:end].astype(np.float32)
+            denom = tfs + k1 * (1 - b + b * self.doc_len[ids] / self.avg)
+            contrib = idf * tfs * (k1 + 1) / denom
+            for cid, score in zip(ids.tolist(), contrib.tolist()):
+                scores[cid] = scores.get(cid, 0.0) + score
         if not scores:
             return []
         top = sorted(scores.items(), key=lambda kv: -kv[1])[: max(1, min(int(k), 50))]
@@ -181,12 +271,22 @@ class RagIndex:
     def stats(self) -> dict:
         return {
             "chunks": len(self.chunks),
-            "terms": len(self.post),
+            "terms": len(self.terms),
             "avg_len": round(self.avg, 1),
         }
 
 
+def _bm25_path(index_path: str) -> str:
+    return index_path + ".bm25.npz"
+
+
 _RAG_CACHE: dict = {}
+
+
+def rag_clear_cache() -> None:
+    """Drop in-process indexes (useful after replacing an index on disk)."""
+
+    _RAG_CACHE.clear()
 
 
 def rag_load(name: str, rag_dir: str | None = None) -> RagIndex:
@@ -199,7 +299,21 @@ def rag_load(name: str, rag_dir: str | None = None) -> RagIndex:
     key = (os.path.abspath(path), os.path.getmtime(path))
     if key not in _RAG_CACHE:
         with open(path, encoding="utf-8") as fh:
-            _RAG_CACHE[key] = RagIndex(json.load(fh)["chunks"])
+            chunks = json.load(fh)["chunks"]
+        cache_path = _bm25_path(path)
+        index = None
+        if os.path.exists(cache_path) and os.path.getmtime(cache_path) >= os.path.getmtime(path):
+            try:
+                index = RagIndex.from_file(chunks, cache_path)
+            except Exception:
+                index = None
+        if index is None:
+            index = RagIndex(chunks)
+            try:
+                index.save(cache_path)
+            except OSError:
+                pass
+        _RAG_CACHE[key] = index
     return _RAG_CACHE[key]
 
 
@@ -307,5 +421,6 @@ __all__ = [
     "rag_snippet",
     "rag_prompt",
     "rag_query_hint",
+    "rag_clear_cache",
     "run_rag_ask",
 ]

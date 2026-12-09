@@ -74,6 +74,7 @@ from .rag import (
     RagIndex,
     rag_build,
     rag_chunks,
+    rag_clear_cache,
     rag_list,
     rag_load,
     rag_prompt,
@@ -641,6 +642,11 @@ def rag_build_and_load() -> None:
         assert summary["docs"] == 1 and summary["chunks"] >= 1
         index = rag_load("test", rag_dir=index_dir)
         assert index.search("alpha", k=1)
+        assert os.path.exists(os.path.join(index_dir, "test.json.bm25.npz"))
+        rag_clear_cache()
+        reloaded = rag_load("test", rag_dir=index_dir)
+        assert reloaded.search("alpha", k=1)
+        assert reloaded.stats()["terms"] == index.stats()["terms"]
         assert rag_list(rag_dir=index_dir) == ["test"]
         raises(ValueError, rag_build, [os.path.join(data, "doc.txt")], "../bad", rag_dir=index_dir)
         raises(ValueError, rag_load, "../bad", rag_dir=index_dir)

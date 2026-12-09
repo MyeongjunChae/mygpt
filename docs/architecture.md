@@ -150,6 +150,12 @@ UI에 보이지 않거나 재시작 후 끊겼습니다. `console.WEB_LOG` 하�
   decoupled RoPE key만 저장해 캐시가 작습니다.
 - **메모리맵 토큰**: `get_batch`는 요청한 배치만 materialise합니다.
 - **사이드카 스캔**: 수백 체크포인트 목록이 밀리초 단위입니다.
+- **BM25 캐시**: 역색인을 `*.json.bm25.npz`에 NumPy 배열로 저장합니다.
+  64,744개 대목 기준 최초 계산 약 100초, 재시작 후 로드 약 2초, 검색 0.01초입니다.
+  예전처럼 프로세스를 띄울 때마다 45MB를 다시 토큰화하지 않습니다.
+- **지연 torch import**: `mygpt/__init__.py`는 `GPT`를 처음 쓸 때만 가져오고,
+  `data.py`는 배치 함수 안에서 torch를 가져옵니다. `import mygpt`는 1초 미만,
+  `mygpt rag ask`는 torch 없이 7초 안쪽에 시작합니다(이 PC 기준).
 - **`torch.compile`**: `--compile`로 선택적으로 켤 수 있습니다(CPU에서는
   이득이 작을 수 있음).
 - **AMP**: CUDA에서 bf16/fp16 자동 선택, fp16이면 GradScaler 사용.

@@ -17,7 +17,6 @@ from collections import Counter
 from typing import Callable, Iterable, Iterator
 
 import numpy as np
-import torch
 
 from .tokenizers import safe_encode
 
@@ -265,6 +264,8 @@ def get_batch(data, block_size: int, batch_size: int, rng=None):
     ``len`` and slicing.  Only the requested batch is materialised, which
     keeps RAM flat when the corpus is much larger than the model.
     """
+    import torch
+
     n = len(data)
     if n <= block_size:
         raise ValueError(
@@ -333,6 +334,8 @@ def build_sft_stream(pairs, tok):
 
 
 def get_sft_batch(ids, mask, block: int, batch: int, rng=None):
+    import torch
+
     if len(ids) < 2:
         raise ValueError("SFT stream is empty")
     block = min(block, len(ids) - 2)
@@ -351,6 +354,8 @@ def get_sft_batch(ids, mask, block: int, batch: int, rng=None):
 
 
 def sft_loss_on(model, ids, mask, block, batch, n: int = 10):
+    import torch
+
     with torch.no_grad():
         losses = [model(*get_sft_batch(ids, mask, block, batch))[1].item() for _ in range(n)]
     return float(np.mean(losses))
@@ -439,6 +444,8 @@ def full_seq(tok, prompt: str, response: str, block: int) -> list[int]:
 
 
 def collate(seqs, pad_target: int = -100):
+    import torch
+
     if not seqs:
         raise ValueError("cannot collate an empty batch")
     width = max(len(x) for x, _ in seqs)
@@ -453,6 +460,8 @@ def collate(seqs, pad_target: int = -100):
 
 
 def pad_batch(seqs: list[list[int]]):
+    import torch
+
     if not seqs:
         raise ValueError("empty batch")
     seqs = [s for s in seqs if s]

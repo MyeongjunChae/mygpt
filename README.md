@@ -126,7 +126,8 @@ mygpt train --data data/corpus/domains/Ai.txt --preset auto `
 최상위 폴더별로 나눈 것입니다. 하나의 거대한 코퍼스보다 도메인별 학습이
 작은 모델에 훨씬 유리합니다. 전체 35MB는 문자 토크나이저로 약 3,500만
 토큰이고, 이 PC(CPU)에서 0.36M 모델 기준 **약 2,700 토큰/초**로 측정되어
-전체 1에폭은 약 6시간, Ai 6MB 1에폭은 약 37분입니다. GPU가 있으면
+Ai 6MB 1에폭은 약 37분, 전체 35.5MB 1에폭은 약 3.6시간입니다. `auto`가 전체
+코퍼스에서 고르는 2.9M 모델은 더 느려 6~10시간으로 보세요. GPU가 있으면
 `--device cuda --amp auto`가 훨씬 빠릅니다.
 
 `--preset auto`는 데이터 토큰 수의 약 1/5을 파라미터 상한으로 잡습니다.
@@ -138,6 +139,10 @@ mygpt train --data data/corpus/domains/Ai.txt --preset auto `
 > 겹치는 단어가 없습니다. 한국어로 질문했는데 결과가 없으면
 > `quantum entanglement`, `black hole formation`처럼 영어 키워드로 바꿔
 > 검색하세요. CLI와 웹 UI 모두 이 경우 안내 문구를 보여 줍니다.
+
+BM25 역색인은 `rag_index/papers.json.bm25.npz`에 한 번만 계산해 둡니다.
+64,744개 대목 기준 최초 계산은 약 100초, 이후 프로세스를 새로 띄워도 첫
+검색은 약 2초, 같은 프로세스에서는 0.01초 수준입니다.
 
 자세한 측정값, 품질 필터, 라이선스 주의사항은 [docs/data.md](docs/data.md)에
 정리했습니다.
