@@ -35,6 +35,16 @@ PLAIN_EXTS = TEXT_EXTS | CODE_EXTS
 SUPPORTED_EXTS = PLAIN_EXTS | {".docx", ".pptx", ".pdf"}
 RAG_EXTS = SUPPORTED_EXTS
 
+# Repositories often document themselves in files without an extension.
+# Only include these when asked explicitly (repository ingest), never for a
+# generic folder load: a data folder can contain arbitrary binary files.
+NAMED_TEXT_FILES = {
+    "readme", "license", "licence", "copying", "notice", "changelog",
+    "changes", "authors", "contributors", "todo", "makefile", "dockerfile",
+    "rakefile", "gemfile", "procfile", "vagrantfile", "justfile", "brewfile",
+    "codeowners", "docker-compose",
+}
+
 SKIP_DIRS = {
     ".git", "node_modules", "vendor", "dist", "build", "__pycache__", ".venv", "venv",
     "target", ".idea", ".vscode", "site-packages", "third_party", ".mypy_cache",
@@ -163,15 +173,22 @@ def extract_text(
     raise UnsupportedFile(f"unsupported file type: {ext or '(none)'}")
 
 
+def _wanted_name(name: str, exts: set[str], named: bool) -> bool:
+    if os.path.splitext(name)[1].lower() in exts:
+        return True
+    return named and name.lower() in NAMED_TEXT_FILES
+
+
 def iter_corpus_files(
     root: str,
     recursive: bool = False,
     exts: set[str] | None = None,
     include_hidden: bool = False,
+    named: bool = False,
 ) -> Iterator[str]:
     exts = exts or SUPPORTED_EXTS
     if os.path.isfile(root):
-        if os.path.splitext(root)[1].lower() in exts:
+        if _wanted_name(os.path.basename(root), exts, named):
             yield root
         return
     if not os.path.isdir(root):
@@ -179,7 +196,7 @@ def iter_corpus_files(
     if not recursive:
         for name in sorted(os.listdir(root)):
             path = os.path.join(root, name)
-            if os.path.isfile(path) and os.path.splitext(name)[1].lower() in exts:
+            if os.path.isfile(path) and _wanted_name(name, exts, named):
                 yield path
         return
     for dirpath, dirs, files in os.walk(root):
@@ -196,7 +213,7 @@ def iter_corpus_files(
             path = os.path.join(dirpath, name)
             if os.path.islink(path):
                 continue
-            if os.path.splitext(name)[1].lower() in exts:
+            if _wanted_name(name, exts, named):
                 yield path
 
 
@@ -363,7 +380,7 @@ def sft_loss_on(model, ids, mask, block, batch, n: int = 10):
 
 def load_pairs(path: str) -> list[tuple[str, str]]:
     """Read (prompt, response) pairs from JSONL or blank-line separated Q/A text."""
-    with open(path, encoding="utf-8", errors="replace") as fh:
+    with open(path, encoding="utf-8-sig", errors="replace") as fh:
         text = fh.read()
     pairs: list[tuple[str, str]] = []
     stripped = text.lstrip()
@@ -413,7 +430,7 @@ def load_pairs(path: str) -> list[tuple[str, str]]:
 
 def load_prefs(path: str) -> list[tuple[str, str, str]]:
     prefs: list[tuple[str, str, str]] = []
-    with open(path, encoding="utf-8", errors="replace") as fh:
+    with open(path, encoding="utf-8-sig", errors="replace") as fh:
         for lineno, line in enumerate(fh, 1):
             if not line.strip():
                 continue
@@ -501,7 +518,7 @@ def detect_license(root: str) -> str:
         if name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "UNLICENSE")):
             path = os.path.join(root, name)
             try:
-                head = open(path, encoding="utf-8", errors="ignore").read(4000).upper()
+                head = open(path, encoding="utf-8-sig", errors="ignore").read(4000).upper()
             except OSError:
                 continue
             for key, label in hints:
@@ -520,7 +537,7 @@ def collect_repo_text(
     parts: list[str] = []
     total = 0
     stats: dict = {"files": 0, "skipped": 0}
-    for path in iter_corpus_files(root, recursive=True, exts=CODE_EXTS):
+    for path in iter_corpus_files(root, recursive=True, exts=CODE_EXTS, named=True):
         try:
             if os.path.getsize(path) > max_file:
                 stats["skipped"] += 1
@@ -529,7 +546,7 @@ def collect_repo_text(
             if b"\x00" in raw:
                 stats["skipped"] += 1
                 continue
-            text = raw.decode("utf-8", errors="ignore").replace("\r\n", "\n")
+            text = raw.decode("utf-8-sig", errors="ignore").replace("\r\n", "\n")
         except OSError:
             stats["skipped"] += 1
             continue
@@ -543,7 +560,7 @@ def collect_repo_text(
         parts.append(chunk)
         total += len(chunk)
         stats["files"] += 1
-        ext = os.path.splitext(path)[1].lower()
+        ext = os.path.splitext(path)[1].lower() or "(no ext)"
         stats[ext] = stats.get(ext, 0) + len(chunk)
     return "".join(parts), stats
 
@@ -554,6 +571,7 @@ __all__ = [
     "PLAIN_EXTS",
     "SUPPORTED_EXTS",
     "RAG_EXTS",
+    "NAMED_TEXT_FILES",
     "SKIP_DIRS",
     "SKIP_FILES",
     "UnsupportedFile",

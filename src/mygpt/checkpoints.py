@@ -72,7 +72,7 @@ def checkpoint_meta(path: str) -> dict | None:
     try:
         if os.path.getmtime(side) + 1e-6 < os.path.getmtime(path):
             return None
-        with open(side, encoding="utf-8") as fh:
+        with open(side, encoding="utf-8-sig") as fh:
             data = json.load(fh)
     except (OSError, ValueError):
         return None

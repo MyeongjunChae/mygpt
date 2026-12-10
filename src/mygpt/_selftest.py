@@ -464,6 +464,14 @@ def pair_and_preference_files() -> None:
         bad = os.path.join(td, "bad.jsonl")
         write_text(bad, '{"prompt": "p"}\n')
         raises(ValueError, load_prefs, bad)
+        bom_pairs = os.path.join(td, "bom.jsonl")
+        with open(bom_pairs, "wb") as fh:
+            fh.write(b'\xef\xbb\xbf{"prompt": "bom", "response": "ok"}\n')
+        assert load_pairs(bom_pairs) == [("bom", "ok")]
+        bom_prefs = os.path.join(td, "bom_prefs.jsonl")
+        with open(bom_prefs, "wb") as fh:
+            fh.write(b'\xef\xbb\xbf{"prompt": "p", "chosen": "c", "rejected": "r"}\n')
+        assert load_prefs(bom_prefs) == [("p", "c", "r")]
 
 
 @test
@@ -553,10 +561,17 @@ def repository_text_and_license() -> None:
     with tempfile.TemporaryDirectory() as td:
         write_text(os.path.join(td, "LICENSE"), "MIT License\nPermission is hereby granted, free of charge")
         write_text(os.path.join(td, "pkg", "app.py"), "print('hi')")
+        # extensionless documents and a BOM-prefixed README are common on GitHub
+        with open(os.path.join(td, "README"), "wb") as fh:
+            fh.write(b"\xef\xbb\xbfhello from the readme")
         text, stats = collect_repo_text(td)
         assert "# FILE: pkg/app.py" in text
-        assert stats["files"] == 1
+        assert "# FILE: README\nhello from the readme" in text
+        assert stats["files"] == 3
         assert detect_license(td) == "MIT"
+        # generic folder loads must not pick up extensionless files by default
+        found = [os.path.basename(p) for p in iter_corpus_files(td, recursive=True)]
+        assert found == ["app.py"]
 
 
 # ---------------------------------------------------------------------------

@@ -65,7 +65,7 @@ def run_ingest(args) -> str:
         fh.write(text)
     os.replace(tmp, out)
     top = sorted(
-        ((key, value) for key, value in stats.items() if key.startswith(".")),
+        ((key, value) for key, value in stats.items() if key.startswith(".") or key == "(no ext)"),
         key=lambda kv: -kv[1],
     )[:5]
     say(f"license: {license_name}")
@@ -74,8 +74,12 @@ def run_ingest(args) -> str:
     say(
         f"files {stats['files']}, {len(text):,} chars (skipped {stats['skipped']}"
         + (", truncated by size cap" if stats.get("truncated") else "")
-        + ") | "
-        + ", ".join(f"{key} {value / 1000:.0f}K" for key, value in top)
+        + ")"
+        + (
+            " | " + ", ".join(f"{key} {value / 1000:.0f}K" for key, value in top)
+            if top
+            else ""
+        )
     )
     say(
         f"saved: {out} (stays on this machine; its contents are not printed)\n"

@@ -440,7 +440,7 @@ def run_rl(args) -> str:
     model, tok, meta, cfg = load_checkpoint(path, dev, eval_mode=False)
 
     prompts = []
-    with open(args.prompts, encoding="utf-8", errors="replace") as fh:
+    with open(args.prompts, encoding="utf-8-sig", errors="replace") as fh:
         for line in fh:
             line = re.sub(r"^\s*Q:\s*", "", line).strip()
             if line:
