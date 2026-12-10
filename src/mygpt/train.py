@@ -133,7 +133,12 @@ def _tokens_for(args, tok, text: str) -> np.ndarray:
     data_path = _arg(args, "data", "")
     if cache_enabled and os.path.isfile(str(data_path)):
         sig = tok.signature()
-        cache = f"{data_path}.{sig}.tokens.npy"
+        max_chars = int(_arg(args, "max_file_chars", 0) or 0)
+        pages = int(_arg(args, "pdf_pages", 0) or 0)
+        # Extraction limits change the text without changing the file mtime, so
+        # they must be part of the cache name (otherwise PDFs can reuse tokens
+        # produced with a different page/character limit).
+        cache = f"{data_path}.{sig}.c{max_chars}.p{pages}.tokens.npy"
         try:
             if os.path.exists(cache) and os.path.getmtime(cache) >= os.path.getmtime(data_path):
                 arr = load_tokens(cache, mmap=True)
