@@ -774,6 +774,7 @@ def reward_model_scores_pairs() -> None:
     chars = make_reward("chars:ab")
     assert chars("q", "abzz") == 0.5
     raises(SystemExit, make_reward, "unknown:x")
+    raises(SystemExit, make_reward, "match:(")
 
 
 @test

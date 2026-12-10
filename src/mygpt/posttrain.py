@@ -411,7 +411,10 @@ def grpo(
 def make_reward(spec: str, device: str = "cpu"):
     kind, _, arg = spec.partition(":")
     if kind == "match":
-        pattern = re.compile(arg)
+        try:
+            pattern = re.compile(arg)
+        except re.error as exc:
+            raise SystemExit(f"invalid --reward regex: {exc}") from exc
 
         def reward(_prompt: str, response: str) -> float:
             return 1.0 if pattern.search(response) else 0.0

@@ -168,6 +168,8 @@ BM25 역색인은 `rag_index/papers.json.bm25.npz`에 한 번만 계산해 둡�
 
 **사전학습**: `.txt .md .rst .json .jsonl .csv .py .js .ts .c .cpp .go .rs ...`
 그리고 `.pdf .docx .pptx`(pypdf 필요). 폴더를 주면 재귀 탐색합니다.
+`mygpt ingest`는 기본적으로 비ASCII 문자를 `?`로 바꿉니다. 한국어 저장소를
+그대로 쓰려면 `--keep-unicode`를 추가하세요(대신 토크나이저 어휘가 커집니다).
 
 **SFT** (`--data`): JSONL
 
