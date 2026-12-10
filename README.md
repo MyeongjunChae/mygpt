@@ -9,7 +9,7 @@
 - **검색**: 외부 의존성 없는 BM25 RAG (PDF·docx·pptx·텍스트·코드)
 - **데이터**: 대량 PDF 폴더 → 정제된 텍스트 코퍼스, GitHub 저장소 수집
 - **UI**: 한국어 로컬 웹 UI (대화/이어쓰기/검색/학습/업로드)
-- **검증**: `mygpt selftest` 49개 테스트 + `pytest`
+- **검증**: `mygpt selftest` 50개 테스트 + `pytest`
 
 ## 설치
 
@@ -81,7 +81,7 @@ mygpt serve
 | `mygpt rag ask --name docs --question "..."` | 근거 검색 |
 | `mygpt corpus --source FOLDER` | PDF/문서 → 텍스트 |
 | `mygpt ingest --url https://github.com/owner/repo` | 저장소 텍스트 |
-| `mygpt selftest` | 내장 테스트 49개 |
+| `mygpt selftest` | 내장 테스트 50개 |
 
 전체 옵션은 `mygpt <명령> --help`로 확인하세요.
 
@@ -128,7 +128,9 @@ mygpt train --data data/corpus/domains/Ai.txt --preset auto `
 토큰이고, 이 PC(CPU)에서 0.36M 모델 기준 **약 2,700 토큰/초**로 측정되어
 Ai 6MB 1에폭은 약 37분, 전체 35.5MB 1에폭은 약 3.6시간입니다. `auto`가 전체
 코퍼스에서 고르는 2.9M 모델은 더 느려 6~10시간으로 보세요. GPU가 있으면
-`--device cuda --amp auto`가 훨씬 빠릅니다.
+`--device cuda --amp auto`가 훨씬 빠릅니다. 실제로 Ai 6MB에서 300스텝(약
+400초)을 돌린 검증 손실은 **2.30 nats/char**였습니다. 0.36M 문자 모델이라
+문장 품질은 아직 거칠지만, 학습·저장·샘플링 파이프라인 검증에는 충분합니다.
 
 `--preset auto`는 데이터 토큰 수의 약 1/5을 파라미터 상한으로 잡습니다.
 35MB 전체라면 상한이 약 700만이지만, 실제로는 작은 모델이 더 빨리 수렴합니다.
@@ -218,7 +220,7 @@ tests/           pytest (내장 selftest 재사용)
 ## 검증
 
 ```powershell
-mygpt selftest     # 의존성 없는 내장 테스트 49개
+mygpt selftest     # 의존성 없는 내장 테스트 50개
 pytest             # 같은 테스트를 pytest로 실행
 ```
 
@@ -234,7 +236,9 @@ BPE 인코딩, PDF/docx 추출, 체크포인트 사이드카, RAG, 채팅 저장
   영어 키워드로 검색하거나, 한국어 코퍼스를 별도로 색인하세요.
 - 스캔 PDF는 OCR이 필요합니다. 내장 OCR은 없습니다.
 - BPE 학습은 Python 구현이라 수십만 자 샘플까지만 권장합니다. 대량 코퍼스는
-  문자 토크나이저가 안전합니다.
+  문자 토크나이저가 안전합니다. 또한 BPE는 서로 다른 문자를 256개까지만
+  허용합니다. 한글 음절은 수천 개라서 한국어 코퍼스에서는 문자 토크나이저를
+  쓰세요(현재 `--tokenizer bpe` + 한글은 명확한 오류로 중단됩니다).
 - MoE/MLA는 읽기 쉬운 참조 구현이며, 대규모 서빙 최적화 커널은 아닙니다.
 - 웹 서버에는 인증이 없습니다. 인터넷에 직접 노출하지 마세요.
 

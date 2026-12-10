@@ -72,6 +72,8 @@ def _cache_key(path: str, stat: os.stat_result, max_chars: int, pdf_pages: int, 
 def _extract_job(job: dict) -> dict:
     path = job["path"]
     started = time.time()
+    if "cached_text" in job:
+        return {"path": path, "text": job["cached_text"], "error": "", "seconds": 0.0}
     try:
         text = extract_text(path, job["max_chars"] or None, job["pdf_pages"] or None)
         text = normalize_text(text)
@@ -289,12 +291,16 @@ def build_corpus(
             if os.path.exists(cache_path):
                 try:
                     text = open(cache_path, encoding="utf-8").read()
-                    handle(
-                        {"path": path, "text": text, "error": "", "seconds": 0.0},
-                        rel,
-                        ext,
-                        size,
-                        mtime,
+                    jobs.append(
+                        {
+                            "path": path,
+                            "max_chars": max_chars_per_file,
+                            "pdf_pages": pdf_pages,
+                            "clean": clean,
+                            "cache_dir": cache_dir,
+                            "cache_key": cache_key,
+                            "cached_text": text,
+                        }
                     )
                     continue
                 except OSError:

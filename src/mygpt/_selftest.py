@@ -557,6 +557,28 @@ def corpus_build_dedupes_and_writes_manifest() -> None:
 
 
 @test
+def corpus_resume_keeps_document_order() -> None:
+    with tempfile.TemporaryDirectory() as td:
+        src = os.path.join(td, "src")
+        for name, word in (("a.txt", "alpha"), ("b.txt", "beta"), ("c.txt", "gamma")):
+            write_text(os.path.join(src, name), (word + " ") * 40)
+        fresh = os.path.join(td, "fresh.txt")
+        build_corpus([src], fresh, min_chars=20)
+        resumed = os.path.join(td, "resumed.txt")
+        build_corpus([src], resumed, min_chars=20, resume=True)
+        expected = open(fresh, encoding="utf-8").read()
+        assert open(resumed, encoding="utf-8").read() == expected
+        # mix cache hits and misses: a/c changed, b still cached
+        os.utime(os.path.join(src, "a.txt"), None)
+        os.utime(os.path.join(src, "c.txt"), None)
+        os.remove(resumed)
+        build_corpus([src], resumed, min_chars=20, resume=True)
+        text = open(resumed, encoding="utf-8").read()
+        assert text == expected
+        assert text.index("# FILE: a.txt") < text.index("# FILE: b.txt") < text.index("# FILE: c.txt")
+
+
+@test
 def repository_text_and_license() -> None:
     with tempfile.TemporaryDirectory() as td:
         write_text(os.path.join(td, "LICENSE"), "MIT License\nPermission is hereby granted, free of charge")
