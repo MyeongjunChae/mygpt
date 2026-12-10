@@ -627,6 +627,13 @@ def checkpoint_roundtrip_and_sidecar() -> None:
         assert os.path.exists(staged) and staged.endswith(".pt")
         staged_meta = checkpoint_meta(staged)
         assert staged_meta["meta"]["stage"] == "sft"
+        from .inference import do_generate
+
+        torch.manual_seed(0)
+        first = do_generate("abc", 2, 0.0, None, checkpoint=path)
+        torch.manual_seed(0)
+        second = do_generate("abc", 2, 0.0, None, checkpoint=path)
+        assert first == second and first.startswith("abc")
 
 
 @test

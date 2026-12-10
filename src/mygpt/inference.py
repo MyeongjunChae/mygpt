@@ -2,12 +2,29 @@
 
 from __future__ import annotations
 
+import os
+
 import torch
 
 from .checkpoints import load_all, load_checkpoint
 from .console import say
 from .hardware import hw_profile
 from .tokenizers import safe_encode
+
+# Explicit --base checkpoints are cached too: a terminal chat reuses the same
+# path for every turn, and reloading a model per turn is needlessly slow.
+_EXPLICIT_CACHE: dict = {}
+
+
+def _load_explicit(checkpoint: str):
+    path = os.path.normpath(checkpoint)
+    key = (os.path.abspath(path), os.path.getmtime(path))
+    if key not in _EXPLICIT_CACHE:
+        hw = hw_profile()
+        model, tok, _meta, _cfg = load_checkpoint(path, hw["device"])
+        _EXPLICIT_CACHE.clear()
+        _EXPLICIT_CACHE[key] = (model, tok)
+    return _EXPLICIT_CACHE[key]
 
 
 def do_generate(
@@ -21,8 +38,7 @@ def do_generate(
     checkpoint: str | None = None,
 ) -> str:
     if checkpoint:
-        hw = hw_profile()
-        model, tok, _meta, _cfg = load_checkpoint(checkpoint, hw["device"])
+        model, tok = _load_explicit(checkpoint)
     else:
         model, tok = load_all()
     if seed is not None:
@@ -55,6 +71,7 @@ def chat_reply(
     top_p: float | None = None,
     repetition_penalty: float = 1.0,
     seed: int | None = None,
+    checkpoint: str | None = None,
 ) -> tuple[str, str]:
     """Continue a ``Q:/A:`` transcript and return (new_history, reply)."""
     text = do_generate(
@@ -65,6 +82,7 @@ def chat_reply(
         seed=seed,
         top_p=top_p,
         repetition_penalty=repetition_penalty,
+        checkpoint=checkpoint,
     )
     reply = text[len(history) :]
     for marker in (f"\n{next_q_tag}", f"\n{ai_tag}", "\n\n"):

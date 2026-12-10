@@ -57,6 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_chat.add_argument("--tokens", type=int, default=200)
     p_chat.add_argument("--temp", type=float, default=0.8)
     p_chat.add_argument("--top-k", type=int, default=40)
+    p_chat.add_argument("--base", default=None, help="specific checkpoint path")
     p_chat.set_defaults(func=cmd_chat)
 
     p_serve = sub.add_parser("serve", help="start the local web UI")
@@ -287,7 +288,13 @@ def cmd_chat(args) -> int:
             console.say("대화 기록을 지웠습니다")
             continue
         try:
-            history, reply = chat_reply(history + f"Q: {question}\nA: ", args.tokens, args.temp, args.top_k)
+            history, reply = chat_reply(
+                history + f"Q: {question}\nA: ",
+                args.tokens,
+                args.temp,
+                args.top_k,
+                checkpoint=args.base,
+            )
         except (SystemExit, ValueError) as exc:
             console.say(f"오류: {exc}")
             return 1
