@@ -50,8 +50,9 @@ Scripts 폴더를 PATH에 자동 추가하지 않음) `python -m mygpt ...`로 �
 mygpt train --data examples/sample.txt --preset cpu-demo --steps 60 `
   --batch-size 8 --block-size 64 --tokenizer char --no-tokens-cache --tag quickstart
 
-# 2) 이어쓰기
-mygpt sample --prompt "인공지능은" --tokens 120 --temp 0.8 --top-k 40
+# 2) 이어쓰기 (방금 만든 체크포인트를 지정)
+mygpt sample --base checkpoints/quickstart.pt --prompt "인공지능은" `
+  --tokens 120 --temp 0.8 --top-k 40
 
 # 3) 웹 UI
 mygpt serve
@@ -114,9 +115,9 @@ mygpt corpus --source "C:\Users\onlya\OneDrive\문서\임시공간" `
 mygpt rag build --name papers --source data/corpus/papers.txt
 mygpt rag ask --name papers --question "quantum entanglement" --k 5
 
-# 3) 도메인별로 나눈 코퍼스 (이미 만들어 둠)
-#    Ai 6.0M / physics 9.3M / astronomy history 4.9M / mathematics 4.4M
-#    biology 4.1M / crypto 0.7M ...
+# 3) 도메인별로 나누고 관심 도메인 하나를 학습
+python examples/split_domains.py --corpus data/corpus/papers.txt `
+  --out data/corpus/domains
 mygpt train --data data/corpus/domains/Ai.txt --preset auto `
   --block-size 256 --batch-size 32 --steps 2000 `
   --tokenizer char --tokens-cache --tag ai-small

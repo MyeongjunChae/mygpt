@@ -44,7 +44,13 @@
 | 루트의 잡지/지도 PDF | 7 | 337 |
 
 추출 후 `data/corpus/domains/`에 최상위 폴더별 코퍼스를 만들어 두면 학습이
-쉽습니다.
+쉽습니다. 아래 표는 `papers.txt`의 `# FILE:` 헤더를 최상위 폴더로 묶어
+`examples/split_domains.py`로 다시 만들 수 있습니다.
+
+```powershell
+python examples/split_domains.py --corpus data/corpus/papers.txt `
+  --out data/corpus/domains
+```
 
 | 도메인 파일 | 문서 | 텍스트 |
 | --- | ---: | ---: |

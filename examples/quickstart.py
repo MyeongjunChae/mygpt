@@ -80,7 +80,7 @@ def main_cli() -> int:
     )
     print(
         "\n다음 단계:\n"
-        f"  mygpt sample --prompt \"...\" --tokens 200\n"
+        f"  mygpt sample --base checkpoints/{args.tag}.pt --prompt \"...\" --tokens 200\n"
         f"  mygpt serve        # http://127.0.0.1:8000/\n"
         f"  (체크포인트: {os.path.abspath(CKPT_DIR)})\n"
     )

@@ -25,6 +25,9 @@ data/*
 *.pt
 *.bin
 *.tokens
+*.tokens.npy
+*.bm25.npz
+.corpus-cache/
 *.manifest.json
 
 # Editors / OS
