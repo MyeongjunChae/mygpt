@@ -36,6 +36,7 @@ import argparse
 import json
 import os
 import re
+import sys
 import threading
 import time
 import webbrowser
@@ -646,12 +647,29 @@ class Handler(BaseHTTPRequestHandler):
 # ---------------------------------------------------------------------------
 
 
+class _Server(ThreadingHTTPServer):
+    """Threaded server that ignores clients hanging up before a request.
+
+    Browsers routinely close speculative/preconnect sockets.  The stdlib
+    handler prints a full traceback for each one, which buries real errors;
+    a reset from a client that never sent a request is not actionable.
+    """
+
+    daemon_threads = True
+    _CLIENT_HANGUP = (ConnectionResetError, ConnectionAbortedError, BrokenPipeError)
+
+    def handle_error(self, request, client_address) -> None:  # noqa: D401
+        exc = sys.exc_info()[1]
+        if isinstance(exc, self._CLIENT_HANGUP):
+            return
+        super().handle_error(request, client_address)
+
+
 def serve(host: str = "127.0.0.1", port: int = 8000, open_browser: bool = True) -> None:
     host = host or "127.0.0.1"
     port = int(port)
     console.reset_log()
-    httpd = ThreadingHTTPServer((host, port), Handler)
-    httpd.daemon_threads = True
+    httpd = _Server((host, port), Handler)
     url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '::') else host}:{port}/"
     say(f"mygpt web UI: {url}")
     say(f"data: {os.path.abspath(paths.DATA_DIR)} | checkpoints: {os.path.abspath(paths.CKPT_DIR)}")

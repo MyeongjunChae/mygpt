@@ -22,7 +22,7 @@
 | `web.py` | 로컬 HTTP 서버, JSON API, 업로드, 백그라운드 학습 |
 | `static/index.html` | 한국어 단일 페이지 UI (innerHTML 미사용) |
 | `cli.py` | `mygpt` 명령 파서와 디스패치 |
-| `_selftest.py` | 의존성 없는 내장 테스트 50개 |
+| `_selftest.py` | 의존성 없는 내장 테스트 51개 |
 
 ## 데이터 흐름
 

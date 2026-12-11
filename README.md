@@ -9,7 +9,7 @@
 - **검색**: 외부 의존성 없는 BM25 RAG (PDF·docx·pptx·텍스트·코드)
 - **데이터**: 대량 PDF 폴더 → 정제된 텍스트 코퍼스, GitHub 저장소 수집
 - **UI**: 한국어 로컬 웹 UI (대화/이어쓰기/검색/학습/업로드)
-- **검증**: `mygpt selftest` 50개 테스트 + `pytest`
+- **검증**: `mygpt selftest` 51개 테스트 + `pytest`
 
 ## 설치
 
@@ -82,7 +82,7 @@ mygpt serve
 | `mygpt rag ask --name docs --question "..."` | 근거 검색 |
 | `mygpt corpus --source FOLDER` | PDF/문서 → 텍스트 |
 | `mygpt ingest --url https://github.com/owner/repo` | 저장소 텍스트 |
-| `mygpt selftest` | 내장 테스트 50개 |
+| `mygpt selftest` | 내장 테스트 51개 |
 
 전체 옵션은 `mygpt <명령> --help`로 확인하세요.
 
@@ -223,7 +223,7 @@ tests/           pytest (내장 selftest 재사용)
 ## 검증
 
 ```powershell
-mygpt selftest     # 의존성 없는 내장 테스트 50개
+mygpt selftest     # 의존성 없는 내장 테스트 51개
 pytest             # 같은 테스트를 pytest로 실행
 ```
 

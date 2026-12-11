@@ -1007,6 +1007,26 @@ def web_ui_has_no_innerhtml() -> None:
 
 
 @test
+def web_server_ignores_client_hangup() -> None:
+    import contextlib
+    import io
+
+    from .web import _Server
+
+    server = object.__new__(_Server)
+    logs = io.StringIO()
+    with contextlib.redirect_stderr(logs):
+        for exc in (ConnectionResetError("reset"), ConnectionAbortedError("aborted"), BrokenPipeError("pipe")):
+            try:
+                raise exc
+            except type(exc):
+                # A client that hangs up before sending a request must not
+                # print a traceback into the server console.
+                server.handle_error(None, ("127.0.0.1", 0))
+    assert logs.getvalue() == "", logs.getvalue()
+
+
+@test
 def cli_parser_defaults() -> None:
     from .cli import build_parser
 
